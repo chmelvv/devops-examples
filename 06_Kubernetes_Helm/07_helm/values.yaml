@@ -29,3 +29,12 @@ sites:
     path: /
     isFallback: true
     replicas: 2
+
+  # Uncomment this block and run 'helm upgrade' to add a 4th BLUE website:
+  - name: site-four
+    color: "#3498db"
+    textColor: "white"
+    title: "Welcome to SITE FOUR (NGINX)"
+    description: "This is the new BLUE website added via Helm upgrade."
+    path: /site-four
+    replicas: 2

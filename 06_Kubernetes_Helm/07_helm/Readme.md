@@ -1,9 +1,12 @@
 06. Helm
 
-1) Install from repository, e.g. wordress https://artifacthub.io/packages/helm/bitnami/wordpress?modal=install
+1) Install and play with chart from repository, e.g. https://stefanprodan.github.io/podinfo 
 
 helm repo add podinfo https://stefanprodan.github.io/podinfo
 helm repo update
+
+helm list
+helm list -A
 
 #parametesrs in commandline
 helm install my-app podinfo/podinfo `
@@ -19,7 +22,7 @@ helm upgrade my-app podinfo/podinfo `
   --set replicaCount=4 `
   --set ui.color="#e74c3c" `
   --set ui.message="Version 2.0: Red Release (Scaled to 4 pods)"
-  
+
 kubectl -n default port-forward deploy/my-app-podinfo 8080:9898
 curl.exe -i http://127.0.0.1:8080
 
@@ -29,31 +32,40 @@ helm rollback my-app 1
 kubectl -n default port-forward deploy/my-app-podinfo 8080:9898
 curl.exe -i http://127.0.0.1:8080
 
-2) Create own chart
-
-helm template my-web-sites ./ 
-
-helm install  my-web-sites ./
-
-helm upgrade my-web-sites ./ --set ingress.host="my-new-domain" --reuse-values
-
-helm get values my-web-sites
-
-helm upgrade  my-web-sites ./ -f changes.yaml
+# Clean after myself
 
 helm list
+helm uninstall my-app
 
-helm list -A
+2) Install our sites via helm
 
-helm status my-web-sites
+# run locally on your computer. replace values -> yaml files.
+# just to check
+helm template my-web-server ./ 
 
-<edit values>
-helm upgrade my-web-sites ./
+# run all manifests on cluster 
+# really create
+helm install  my-web-server ./
 
-helm history my-web-sites
+curl.exe -i http://my-web-server/site-four   
+curl.exe -i http://my-web-server/site-two   
+curl.exe -i http://my-web-server/asdfasdfa     
 
-helm rollback helm rollback 1
+#uncomment blue site in values.yaml and run:
+helm upgrade my-web-server  ./ -f values.yaml
+curl.exe -i http://my-web-server/site-four   
+curl.exe -i http://my-web-server/site-two   
+curl.exe -i http://my-web-server/asdfasdfa   
+curl.exe -i http://my-web-server/site-four 
 
-helm uninstall my-web-sites
+helm get values my-web-server
 
-helm create myChart
+helm status my-web-server
+
+helm uninstall my-web-server
+
+#check chart structure
+helm lint ./
+helm template my-web-server ./
+helm package ./
+helm push .\multi-site-0.1.0.tgz oci://docker.io/chmelvv
