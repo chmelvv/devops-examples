@@ -1,37 +1,84 @@
+# -*- mode: ruby -*-
+# vi:set ft=ruby sw=2 ts=2 sts=2:
+
+# Host operating system detection
+module OS
+  def self.windows?
+    (/cygwin|mswin|mingw|bccwin|wince|emx/ =~ RUBY_PLATFORM) != nil
+  end
+
+  def self.mac?
+    (/darwin/ =~ RUBY_PLATFORM) != nil
+  end
+
+  def self.unix?
+    !windows?
+  end
+
+  def self.linux?
+    unix? && !mac?
+  end
+end
+
+# Automatically determine the active host network adapter for bridging
+def get_bridge_adapter
+  if OS.windows?
+    %x{powershell -Command "Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1 | Get-NetAdapter | Select-Object -ExpandProperty InterfaceDescription"}.chomp
+  elsif OS.linux?
+    %x{ip route | grep default | awk '{print $5}' | head -n1}.chomp
+  elsif OS.mac?
+    %x{route -n get default | grep interface | awk '{print $2}'}.chomp
+  end
+end
+
+# Check if the VirtualBox VM ID exists for a given node
+def get_machine_id(vm_name)
+  machine_id_filepath = ".vagrant/machines/#{vm_name}/virtualbox/id"
+  File.exist?(machine_id_filepath) ? File.read(machine_id_filepath).chomp : nil
+end
+
+# Check whether all defined nodes have been created
+def all_nodes_up?(node_names)
+  node_names.none? { |name| get_machine_id(name).nil? }
+end
+
 Vagrant.configure("2") do |config|
-  config.vbguest.auto_update = true
-  config.vbguest.auto_reboot = true
-  config.vbguest.iso_path = ENV.fetch(
-    "VBOX_GUEST_ADDITIONS_ISO",
-    "C:/Program Files/Oracle/VirtualBox/VBoxGuestAdditions.iso"
-  )
-  config.vbguest.no_remote = true
-  config.vm.box = "ubuntu/jammy64"
+  config.vm.box = "bento/ubuntu-22.04"
+  config.vm.box_version = "202510.26.0"
+
+  # Prevent vagrant-vbguest from running if it is still installed on the host
+  if Vagrant.has_plugin?("vagrant-vbguest")
+    config.vbguest.auto_update = false
+  end
+
   config.vm.box_check_update = false
   kubernetes_minor = ENV.fetch("KUBERNETES_MINOR", "v1.37")
+  bridge_adapter = get_bridge_adapter
 
   nodes = {
-    "k8s-cp" => { ip: "192.168.56.10", cpus: 2, memory: 4096, ssh_port: 22222 },
-    "k8s-worker1" => { ip: "192.168.56.11", cpus: 1, memory: 3072, ssh_port: 22223 },
-    "k8s-worker2" => { ip: "192.168.56.12", cpus: 1, memory: 3072, ssh_port: 22224 }
+    "k8s-cp"      => { cpus: 2, memory: 2560, role: "cp" },
+    "k8s-worker1" => { cpus: 1, memory: 1536, role: "worker" },
+    "k8s-worker2" => { cpus: 1, memory: 1536, role: "worker" }
   }
 
   nodes.each do |name, node|
     config.vm.define name do |machine|
       machine.vm.hostname = name
-      machine.vm.network "private_network", ip: node[:ip]
-      machine.vm.network "forwarded_port",
-                         guest: 22,
-                         host: node[:ssh_port],
-                         host_ip: "127.0.0.1"
+      machine.vm.network "public_network", bridge: bridge_adapter
 
+      # Base OS, containerd, and Kubernetes packages setup on all nodes
       machine.vm.provision "shell",
                            env: {
-                             "KUBERNETES_MINOR" => kubernetes_minor,
-                             "NODE_IP" => node[:ip]
+                             "KUBERNETES_MINOR" => kubernetes_minor
                            },
                            inline: <<~'SHELL'
         set -eu
+
+        # Detect the IP address of the bridged interface (excluding Vagrant's 10.0.2.x NAT interface)
+        NODE_IP=$(ip -4 -o addr show scope global | awk '$4 !~ /^10\.0\.2\./ {split($4, a, "/"); print a[1]; exit}')
+        if [ -z "$NODE_IP" ]; then
+          NODE_IP=$(ip -4 route get 1.1.1.1 | awk '{print $7}')
+        fi
 
         swapoff -a
         sed -i '/^[^#].*[[:space:]]swap[[:space:]]/ s/^/#/' /etc/fstab
@@ -67,7 +114,8 @@ Vagrant.configure("2") do |config|
           >/etc/apt/sources.list.d/kubernetes.list
 
         apt-get update
-        apt-get install -y containerd.io kubelet kubeadm kubectl virtualbox-guest-utils
+        # Removed virtualbox-guest-utils to preserve built-in Bento 7.2.4 Guest Additions
+        apt-get install -y containerd.io kubelet kubeadm kubectl
 
         mkdir -p /etc/containerd
         containerd_config=$(mktemp)
@@ -95,12 +143,108 @@ Vagrant.configure("2") do |config|
         apt-mark hold kubelet kubeadm kubectl
       SHELL
 
+      # Cluster initialization on control-plane node
+      if node[:role] == "cp"
+        machine.vm.provision "shell", inline: <<~'SHELL'
+          set -eu
+
+          CP_IP=$(ip -4 -o addr show scope global | awk '$4 !~ /^10\.0\.2\./ {split($4, a, "/"); print a[1]; exit}')
+
+          if [ ! -f /etc/kubernetes/admin.conf ]; then
+            kubeadm init \
+              --apiserver-advertise-address="$CP_IP" \
+              --pod-network-cidr=10.244.0.0/16 \
+              --node-name=k8s-cp
+
+            mkdir -p /root/.kube /home/vagrant/.kube
+            cp /etc/kubernetes/admin.conf /root/.kube/config
+            cp /etc/kubernetes/admin.conf /home/vagrant/.kube/config
+            chown -R vagrant:vagrant /home/vagrant/.kube
+
+            # Install Flannel CNI
+            kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f \
+              https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
+
+            # Install NGINX Ingress Controller and bind it directly to host port 80/443
+            kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f \
+              https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/baremetal/deploy.yaml
+
+            kubectl --kubeconfig=/etc/kubernetes/admin.conf -n ingress-nginx patch deployment ingress-nginx-controller \
+              --type='json' \
+              -p='[{"op": "add", "path": "/spec/template/spec/hostNetwork", "value": true}]'
+
+            # Generate join command for worker nodes
+            kubeadm token create --print-join-command > /vagrant/join-cluster.sh
+            chmod +x /vagrant/join-cluster.sh
+          fi
+        SHELL
+      end
+
+      # Join worker nodes to the cluster
+      if node[:role] == "worker"
+        machine.vm.provision "shell", inline: <<~'SHELL'
+          set -eu
+
+          if [ ! -f /etc/kubernetes/kubelet.conf ]; then
+            while [ ! -f /vagrant/join-cluster.sh ]; do
+              echo "Waiting for /vagrant/join-cluster.sh from control-plane..."
+              sleep 5
+            done
+            bash /vagrant/join-cluster.sh
+          fi
+        SHELL
+      end
+
       machine.vm.provider "virtualbox" do |vb|
         vb.name = name
         vb.cpus = node[:cpus]
         vb.memory = node[:memory]
         vb.gui = false
       end
+    end
+  end
+
+  # Gather bridged IPs from all nodes once the cluster is up and update /etc/hosts
+  config.trigger.after :up do |trigger|
+    trigger.name = "Update cluster /etc/hosts"
+    trigger.ignore = [:destroy, :halt]
+    trigger.ruby do |_env, _machine|
+      node_names = nodes.keys
+      if all_nodes_up?(node_names)
+        puts "    Gathering bridged IP addresses of nodes..."
+        hosts_entries = []
+
+        node_names.each do |name|
+          cmd = "ip -4 -o addr show scope global | awk '$4 !~ /^10\\.0\\.2\\./ {split($4, a, \"/\"); print a[1]; exit}'"
+          ip = %x{vagrant ssh #{name} -c '#{cmd}' 2>#{File::NULL}}.chomp
+          hosts_entries << "#{ip} #{name}" unless ip.empty?
+        end
+
+        if hosts_entries.size == node_names.size
+          puts "    Updating /etc/hosts on all nodes..."
+          hosts_block = hosts_entries.join("\n")
+          node_names.each do |name|
+            update_cmd = <<~BASH
+              sudo sed -i '/# BEGIN VAGRANT CLUSTER/,/# END VAGRANT CLUSTER/d' /etc/hosts
+              printf '# BEGIN VAGRANT CLUSTER\\n%s\\n# END VAGRANT CLUSTER\\n' '#{hosts_block}' | sudo tee -a /etc/hosts >/dev/null
+            BASH
+            system("vagrant ssh #{name} -c \"#{update_cmd}\"")
+          end
+
+          puts "\n    Cluster nodes IP mapping (use any worker IP for my-web-server in Windows hosts):"
+          hosts_entries.each { |entry| puts "      #{entry}" }
+          puts ""
+        else
+          puts "    Warning: Could not retrieve IPs for all nodes yet. Skipping /etc/hosts sync."
+        end
+      end
+    end
+  end
+
+  # Clean up generated join script when destroying cluster
+  config.trigger.after :destroy do |trigger|
+    trigger.ruby do |_env, _machine|
+      File.delete("join-cluster.sh") if File.exist?("join-cluster.sh")
     end
   end
 end

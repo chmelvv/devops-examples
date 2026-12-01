@@ -100,6 +100,7 @@ kubectl.exe delete ValidatingWebhookConfiguration ingress-nginx-admission
 
 http://my-web-server:32437/site-one
 http://my-web-server:32437/site-two 
+http://my-web-server:32437/any-other-path
 
 # 06. Helm
 

@@ -22,5 +22,13 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              echo "<html><body style='background-color: #e74c3c; text-align: center; color: white; font-family: sans-serif; padding-top: 100px;'><h1>Welcome to SITE TWO (NGINX)</h1><p>This is the RED website managed by Kubernetes.</p></body></html>" > /usr/share/nginx/html/index.html
+              cat <<EOF > /usr/share/nginx/html/index.html
+              <html>
+                <body style="background-color: #e74c3c; text-align: center; color: white; font-family: sans-serif; padding-top: 100px;">
+                  <h1>Welcome to SITE TWO (NGINX)</h1>
+                  <p>This is the RED website managed by Kubernetes.</p>
+                  <p>Served by pod: <strong>${HOSTNAME}</strong></p>
+                </body>
+              </html>
+              EOF
               nginx -g 'daemon off;'

@@ -3,9 +3,8 @@ kind: Ingress
 metadata:
   name: multi-site-ingress
   annotations:
-    nginx.ingress.kubernetes.io/load-balance: "round_robin"
-    # /$2 передає все, що йде після /site-one/ або /site-two/
     nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/use-regex: "true"
 spec:
   ingressClassName: nginx
   rules:
@@ -24,5 +23,13 @@ spec:
             backend:
               service:
                 name: site-two-service
+                port:
+                  number: 80
+          # Single capture group: $2 is empty, so ANY unknown path rewrites to "/"
+          - path: /(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: site-three-service
                 port:
                   number: 80
