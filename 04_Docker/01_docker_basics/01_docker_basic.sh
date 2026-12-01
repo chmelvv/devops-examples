@@ -36,7 +36,7 @@ docker stop my-nginx && docker rm my-nginx
 docker run -d \
     -p 8080:80 \
     --name my-nginx \
-    -v "C:/Users/vikto/Documents/Neoversity/Examples/04_Docker/www:/usr/share/nginx/html" \
+    -v "C:/PATH TO LOCAL FOLDER /04_Docker/www:/usr/share/nginx/html" \
     nginx:1.30.7
 
 # 4. ЗБЕРЕЖЕННЯ КОНТЕЙНЕРА ЯК ОБРАЗУ ТА ПУБЛІКАЦІЯ НА DOCKER HUB

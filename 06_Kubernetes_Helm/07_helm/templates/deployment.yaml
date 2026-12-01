@@ -1,0 +1,37 @@
+{{- range .Values.sites }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-{{ .name }}
+  labels:
+    app: {{ .name }}
+spec:
+  replicas: {{ .replicas }}
+  selector:
+    matchLabels:
+      app: {{ .name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .name }}
+    spec:
+      containers:
+        - name: nginx-container
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              cat <<EOF > /usr/share/nginx/html/index.html
+              <html>
+                <body style="background-color: {{ .color }}; text-align: center; color: {{ .textColor | default "white" }}; font-family: sans-serif; padding-top: 100px;">
+                  <h1>{{ .title }}</h1>
+                  <p>{{ .description }}</p>
+                  <p>Served by pod: <strong>${HOSTNAME}</strong></p>
+                </body>
+              </html>
+              EOF
+              nginx -g 'daemon off;'
+{{- end }}
