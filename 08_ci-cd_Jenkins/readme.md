@@ -1,30 +1,52 @@
+## Provision EKS
+
+Run Terraform from the directory containing the `.tf` files:
+
+```powershell
+Set-Location 08_ci-cd_Jenkins\01_build-k8s
 terraform init
 terraform plan
 terraform apply
+```
 
-aws eks --region eu-west-2 update-kubeconfig --name devops-eks-cluster --profile aws
-kubectl create namespace jenkins
+The AWS provider uses `aws_region` from `variables.tf` (default: `eu-north-1`).
+Configure AWS credentials before running Terraform.
 
-//make zero nodes to save resources
-# aws eks update-nodegroup-config \
-#  --cluster-name devops-eks-cluster \
-#  --nodegroup-name default_node_group \
-#  --scaling-config minSize=0,maxSize=2,desiredSize=0
+To use the k8s cluster via kubectl:
 
+```powershell
+aws eks update-kubeconfig --region eu-north-1 --name devops-eks-cluster
+```
 
-# terraform destroy -auto-approve
+## Possible install Jenkins via helm
 
+Create the GitHub credential secret expected by `jenkins-values.yaml`, then
+install the chart from the example directory:
 
+https://github.com/settings/personal-access-tokens  - to check tokens
 
-# add secrets
-# Hashicorp Vault - to store secrets in enterprise
-kubectl create secret generic jenkins-secrets --from-literal=github-username=chmelvv --from-literal=github-token=<token>  -n jenkins
-kubectl create secret docker-registry dockerhub-secret --docker-username=chmelvv   --docker-password=<token>   -n jenkins
+```powershell
+kubectl create ns jenkins
+kubectl create secret generic jenkins-secrets --from-literal=github-username=chmelvv --from-literal=github-token=your-github-token --namespace jenkins
 
 helm repo add jenkinsci https://charts.jenkins.io
 helm repo update
+helm install jenkins jenkinsci/jenkins --namespace jenkins --values jenkins-chart\jenkins-values.yaml
+kubectl get service jenkins --namespace jenkins
+```
 
-helm install jenkins jenkinsci/jenkins -n jenkins -f jenkins-values.yaml
- # jenkins - release name
- # jenkinsci/jenkins  - repository-name/chart-name
-kubectl get svc -n jenkins jenkins # find EXTERNAL-IP
+## Install Jenkins via Terraform module
+
+Run Terraform from the root configuration directory, not from the reusable
+module directory:
+
+```powershell
+Set-Location 08_ci-cd_Jenkins\02_test-pipeline
+terraform init
+terraform plan
+terraform apply
+terraform output jenkins_public_url
+```
+
+Ensure the `jenkins` namespace and `jenkins-secrets` Kubernetes secret exist
+before applying; the Helm values reference that secret.
