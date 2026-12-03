@@ -23,6 +23,19 @@ resource "helm_release" "jenkins" {
   create_namespace = var.create_namespace
   wait             = var.wait_for_deploy
   timeout          = var.timeout_seconds
+
+  values = concat(
+    [
+      yamlencode({
+        persistence = {
+          enabled      = var.persistence_enabled
+          storageClass = var.persistence_storage_class
+          size         = var.persistence_size
+        }
+      })
+    ],
+    var.values_file_path != "" ? [file(var.values_file_path)] : []
+  )
 }
 
 data "kubernetes_service_v1" "jenkins" {

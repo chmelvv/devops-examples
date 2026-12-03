@@ -48,10 +48,28 @@ variable "wait_for_deploy" {
 variable "timeout_seconds" {
   description = "Timeout in seconds for Helm operations"
   type        = number
-  default     = 600
+  default     = 1200
 }
 
 variable "values_file_path" {
   description = "Path to the Jenkins Helm values file"
   type        = string
+}
+
+variable "persistence_enabled" {
+  description = "Enable persistent storage for Jenkins home"
+  type        = bool
+  default     = true
+}
+
+variable "persistence_storage_class" {
+  description = "StorageClass name for the Jenkins PersistentVolumeClaim"
+  type        = string
+  default     = "gp2"
+}
+
+variable "persistence_size" {
+  description = "Storage size for the Jenkins PersistentVolumeClaim"
+  type        = string
+  default     = "8Gi"
 }
