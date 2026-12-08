@@ -34,6 +34,7 @@ helm repo update
 helm install jenkins jenkinsci/jenkins --namespace jenkins --values jenkins-chart\jenkins-values.yaml
 kubectl get service jenkins --namespace jenkins
 ```
+helm uninstall jenkins -n jenkins
 
 ## Install Jenkins via Terraform module
 
@@ -50,3 +51,8 @@ terraform output jenkins_public_url
 
 Ensure the `jenkins` namespace and `jenkins-secrets` Kubernetes secret exist
 before applying; the Helm values reference that secret.
+
+
+Add docker secret to kuberntes too:
+
+kubectl create secret docker-registry dockerhub-secret --docker-server=https://index.docker.io/v1/ --docker-username=chmelvv --docker-password=<DOCKER TOKEN> -n jenkins
