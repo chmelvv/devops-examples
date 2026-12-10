@@ -20,8 +20,12 @@ aws eks update-kubeconfig --region eu-north-1 --name devops-eks-cluster
 
 ## Possible install Jenkins via helm
 
-Create the GitHub credential secret expected by `jenkins-values.yaml`, then
-install the chart from the example directory:
+Create the GitHub credential secret expected by `jenkins-values.yaml`
+PAT must have access to 2 repositories:
+- https://github.com/chmelvv/devops-examples (code for infrastucture)
+- https://github.com/chmelvv/static-simple-site (code for product (site) with its own pipeline)
+
+Then install the chart from the example directory:
 
 https://github.com/settings/personal-access-tokens  - to check tokens
 

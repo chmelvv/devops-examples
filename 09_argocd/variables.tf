@@ -19,5 +19,5 @@ variable "gitops_repo_url" {
 variable "gitops_repo_path" {
   type        = string
   description = "The path within the GitOps repository where the deployment manifests are located"
-  default     = "gitops-repo/app"
+  default     = "09_argocd/gitops-repo/app"
 }
