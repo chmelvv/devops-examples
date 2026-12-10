@@ -11,7 +11,9 @@ controller:
     - credentials-binding:latest
     - job-dsl:latest
     - ws-cleanup:latest
-
+    - blueocean:latest
+    - pipeline-graph-view:latest
+    - pipeline-stage-view:latest
   startupProbe:
     failureThreshold: 60
     periodSeconds: 10
