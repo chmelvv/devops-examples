@@ -29,7 +29,7 @@ resource "local_file" "private_key_pem" {
 # The Bastion Host instance
 resource "aws_instance" "bastion2" {
   ami             = data.aws_ami.amazon_linux.id
-  instance_type   = "t2.micro"
+  instance_type   = "t3.micro"
   security_groups = [aws_security_group.bastion_sg.name]
   
   # Attach the dynamically generated key pair here:
