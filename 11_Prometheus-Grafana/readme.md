@@ -50,7 +50,7 @@ Get Grafana 'admin' user password by running:
   kubectl --namespace monitoring get secrets prom-stack-grafana -o jsonpath="{.data.admin-password}" | base64 -d ; echo
 
   [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String((kubectl --namespace monitoring get secrets prom-stack-grafana -o jsonpath='{.data.admin-password}')))
-  7pVLemFJGDj9A0T1Q2MTcmMAlURdnpVdZCgnsf5T
+
 
 Access Grafana local instance:
 

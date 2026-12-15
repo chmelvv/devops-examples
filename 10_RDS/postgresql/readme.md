@@ -42,3 +42,7 @@ Try INSERT for replica_endpoint
 Check is server in recovery state?
 SELECT pg_is_in_recovery()
 
+psql:
+• \dt — Lists all tables in the default public schema.
+• \dt *.* — Lists all tables across all schemas (including system schemas).
+• \dt+ — Lists tables along with their sizes and descriptions.
