@@ -1,0 +1,32 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: combined-cluster-alerts
+  namespace: monitoring
+  labels:
+    # Must match Helm release name
+    release: prom-stack
+spec:
+  groups:
+    - name: hardware.rules # Logical group for hardware alerts
+      rules:
+        - alert: HighNodeCpuUsage
+          # Note: Using 'by (instance)' matches {{ $labels.instance }} in annotations
+          expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 4
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High CPU usage on node {{ $labels.instance }}"
+            description: "CPU usage on node {{ $labels.instance }} has exceeded 4% for more than 5 minutes. Current value: {{ $value | humanize }}%."
+
+    - name: myapp.rules # Logical group for Nginx web application alerts
+      rules:
+        - alert: MyAppNginxDown
+          expr: up{job=~".*myapp.*"} == 0 or absent(nginx_connections_active)
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: "Nginx site (myapp) is down!"
+            description: "The Nginx exporter target has been unreachable for more than 30 seconds."
