@@ -2,7 +2,8 @@
   aws eks update-kubeconfig --name devops-eks-cluster
 
 2. Setup webserver from Dockerhub
-  kubectl apply -f myapp/
+  
+  kubectl apply -f 02_myapp/
 
 3. Setup Prometheus + Grafana pack
   kubectl create namespace monitoring
