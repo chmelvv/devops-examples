@@ -1,11 +1,11 @@
 1. Deploy k8s into aws
 
-2. Deploy jenkins into k8s. It has pipeline with a lot of security checks 
-for: https://github.com/chmelvv/my-juice-shop repository.
-
 terraform init
 terraform plan
 terraform apply
+
+2. Deploy jenkins into k8s. It has pipeline with a lot of security checks 
+for: https://github.com/chmelvv/my-juice-shop repository.
 
 aws eks --region eu-north-1 update-kubeconfig --name devops-eks-cluster --profile aws
 kubectl create namespace jenkins
@@ -23,6 +23,7 @@ kubectl create namespace jenkins
 
 # add secrets
 # Hashicorp Vault - to store secrets in enterprise
+# Contents amd Metadata permissions
 kubectl create secret generic jenkins-secrets --from-literal=github-username=chmelvv --from-literal=github-token=<token>  -n jenkins
 kubectl create secret docker-registry dockerhub-secret --docker-username=chmelvv   --docker-password=<token>   -n jenkins
 
@@ -30,6 +31,9 @@ helm repo add jenkinsci https://charts.jenkins.io
 helm repo update
 
 helm install jenkins jenkinsci/jenkins -n jenkins -f jenkins-values.yaml
+
+# add needed rights to jenkins in k8s
+kubectl apply -f jenkins-rbac.yaml
  # jenkins - release name
  # jenkinsci/jenkins  - repository-name/chart-name
 kubectl get svc -n jenkins jenkins # find EXTERNAL-IP
