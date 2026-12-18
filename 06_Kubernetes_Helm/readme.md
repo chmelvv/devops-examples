@@ -119,3 +119,27 @@ helm rollback helm rollback 1
 helm uninstall my-web-sites
 
 helm create myChart
+
+# 07. How to delete all in AWS
+Before terraform destroy:
+
+# Видалити всі сервіси типу LoadBalancer у всіх неймспейсах
+kubectl get svc -A --field-selector spec.type=LoadBalancer -o json | \
+  jq -r '.items[] | "\(.metadata.namespace) \(.metadata.name)"' | \
+  xargs -r -n 2 sh -c 'kubectl delete svc -n "$0" "$1"'
+
+# Або якщо це був Ingress (ALB):
+kubectl delete ingress --all -A
+
+terraform destroy
+
+For future add clear dependency:
+module "eks" {
+  source = "terraform-aws-modules/eks/aws"
+  # ... твоя конфігурація ...
+
+  depends_on = [
+    module.vpc
+  ]
+}
+
